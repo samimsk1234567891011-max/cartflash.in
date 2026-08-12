@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CartFlash</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Firebase JS SDKs (v8) -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body class="bg-gray-100 flex justify-center items-center min-h-screen font-sans">
+
+  <!-- Mobile App Outer Frame -->
+  <div class="w-full max-w-md h-[100dvh] bg-white flex flex-col shadow-2xl relative overflow-hidden">
+
+    <!-- Top Header -->
+    <header class="bg-blue-600 text-white p-4 flex justify-between items-center shrink-0 shadow-md">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-bolt text-yellow-300 text-xl"></i>
+        <h1 class="text-xl font-bold tracking-wide">CartFlash</h1>
+      </div>
+      <div id="userHeaderProfile" class="flex items-center gap-2">
+        <button onclick="handleGoogleLogin()" id="loginBtnHeader" class="bg-white text-blue-600 text-xs font-bold px-3 py-1.5 rounded-full shadow hover:bg-gray-100">
+          <i class="fa-brands fa-google mr-1"></i> Login
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Content Area -->
+    <main class="flex-1 overflow-y-auto p-4 space-y-4 pb-20">
+
+      <!-- View: Home / Store -->
+      <section id="viewHome" class="space-y-4">
+        <!-- Banner -->
+        <div class="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl p-4 text-white shadow">
+          <h2 class="text-lg font-bold">Fast Delivery Guaranteed!</h2>
+          <p class="text-xs opacity-90">Grab your favorite deals with instant checkout.</p>
+        </div>
+
+        <!-- Products Grid -->
+        <h3 class="font-bold text-gray-800 text-sm flex items-center gap-1">
+          <i class="fa-solid fa-fire text-orange-500"></i> Trending Products
+        </h3>
+        <div id="productsGrid" class="grid grid-cols-2 gap-3">
+          <p class="text-xs text-gray-500 col-span-2 text-center py-4">Loading products...</p>
+        </div>
+      </section>
+
+      <!-- View: Cart & Checkout -->
+      <section id="viewCart" class="hidden space-y-4">
+        <h2 class="text-md font-bold text-gray-800 border-b pb-2">Your Shopping Cart</h2>
+        <div id="cartItemsContainer" class="space-y-2">
+          <p class="text-xs text-gray-500 text-center py-4">Your cart is empty.</p>
+        </div>
+
+        <!-- Coupon Code Section -->
+        <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 space-y-2">
+          <label class="text-xs font-bold text-gray-700">Have a Coupon?</label>
+          <div class="flex gap-2">
+            <input type="text" id="couponInput" placeholder="ENTER CODE" class="flex-1 border text-xs p-2 rounded uppercase font-bold text-gray-800">
+            <button onclick="applyCoupon()" class="bg-blue-600 text-white text-xs px-3 py-2 rounded font-bold hover:bg-blue-700">Apply</button>
+          </div>
+          <p id="couponMsg" class="text-[10px] hidden font-semibold"></p>
+        </div>
+
+        <!-- Bill Details -->
+        <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 text-xs space-y-1">
+          <div class="flex justify-between text-gray-600"><span>Subtotal</span><span id="billSubtotal">₹0</span></div>
+          <div class="flex justify-between text-green-600"><span>Discount</span><span id="billDiscount">-₹0</span></div>
+          <hr class="my-1">
+          <div class="flex justify-between font-bold text-sm text-gray-800"><span>Total Payable</span><span id="billTotal">₹0</span></div>
+        </div>
+
+        <!-- Checkout Button -->
+        <button onclick="proceedToCheckout()" class="w-full bg-green-600 text-white font-bold py-3 rounded-lg text-sm shadow hover:bg-green-700">
+          Proceed to Checkout
+        </button>
+      </section>
+
+      <!-- View: Account & Orders -->
+      <section id="viewAccount" class="hidden space-y-4">
+        <div id="userInfoBox" class="bg-gray-50 p-3 rounded-lg border border-gray-200 flex items-center gap-3">
+          <i class="fa-solid fa-circle-user text-3xl text-gray-400"></i>
+          <div>
+            <h3 id="accName" class="font-bold text-sm text-gray-800">Guest User</h3>
+            <p id="accEmail" class="text-xs text-gray-500">Not logged in</p>
+          </div>
+        </div>
+
+        <!-- Shipping Address Card -->
+        <div class="bg-white p-3 rounded-lg border border-gray-200 space-y-2">
+          <div class="flex justify-between items-center border-b pb-1">
+            <span class="text-xs font-bold text-gray-700"><i class="fa-solid fa-location-dot text-blue-500 mr-1"></i> Delivery Address</span>
+            <button onclick="openAddressModal()" class="text-xs text-blue-600 font-bold">Edit</button>
+          </div>
+          <p id="addressDisplay" class="text-xs text-gray-600">No address saved. Please update phone & address.</p>
+        </div>
+
+        <!-- My Orders -->
+        <h3 class="font-bold text-gray-800 text-xs pt-2">My Orders & Live Tracking</h3>
+        <div id="myOrdersContainer" class="space-y-3">
+          <p class="text-xs text-gray-500 text-center py-2">No orders placed yet.</p>
+        </div>
+
+        <!-- Legal Policies Links -->
+        <div class="pt-4 text-center space-x-3 text-xs text-blue-600 underline">
+          <button onclick="openPolicyModal('privacy')">Privacy Policy</button>
+          <span>•</span>
+          <button onclick="openPolicyModal('terms')">Terms & Conditions</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="bg-white border-t flex justify-around py-2 shrink-0 z-40 text-gray-500 text-xs">
+      <button onclick="switchTab('Home')" id="navHome" class="flex flex-col items-center text-blue-600 font-bold">
+        <i class="fa-solid fa-house text-lg"></i><span>Home</span>
+      </button>
+      <button onclick="switchTab('Cart')" id="navCart" class="flex flex-col items-center relative">
+        <i class="fa-solid fa-cart-shopping text-lg"></i><span>Cart</span>
+        <span id="cartBadge" class="absolute -top-1 right-2 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold hidden">0</span>
+      </button>
+      <button onclick="switchTab('Account')" id="navAccount" class="flex flex-col items-center">
+        <i class="fa-solid fa-user text-lg"></i><span>Account</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- Mandatory Address & Phone Modal -->
+  <div id="addressModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl p-5 w-full max-w-xs space-y-3 shadow-2xl">
+      <h3 class="font-bold text-sm text-gray-800 border-b pb-2">Update Phone & Address</h3>
+      <input type="tel" id="inputPhone" placeholder="10-Digit Mobile Number" class="w-full text-xs p-2.5 border rounded">
+      <textarea id="inputAddress" placeholder="Full Address (House, Street, City)" class="w-full text-xs p-2.5 border rounded h-16"></textarea>
+      <input type="text" id="inputPincode" placeholder="Pincode" class="w-full text-xs p-2.5 border rounded">
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('addressModal')" class="text-xs px-3 py-2 bg-gray-200 rounded">Cancel</button>
+        <button onclick="saveAddressDetails()" class="text-xs px-4 py-2 bg-blue-600 text-white font-bold rounded">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Gateway Modal -->
+  <div id="paymentModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl p-5 w-full max-w-xs space-y-3 shadow-2xl">
+      <h3 class="font-bold text-sm text-gray-800 border-b pb-2">Complete Payment</h3>
+      
+      <div class="space-y-2 text-xs">
+        <label class="block font-bold">Select Payment Method:</label>
+        <select id="payMethodSelect" onchange="togglePayUI()" class="w-full border p-2 rounded">
+          <option value="UPI">Direct UPI (QR / VPA)</option>
+          <option value="COD">Cash on Delivery (COD)</option>
+        </select>
+      </div>
+
+      <!-- UPI QR Code Section -->
+      <div id="upiPayBox" class="bg-gray-50 p-3 rounded text-center space-y-2 border">
+        <p class="text-[11px] text-gray-600">Scan QR Code and enter 12-Digit UTR Number below:</p>
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=cartflash@upi&pn=CartFlash" class="w-28 h-28 mx-auto rounded border">
+        <input type="text" id="utrInput" placeholder="Enter 12-Digit UTR Number" class="w-full text-xs p-2 border rounded font-mono text-center">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('paymentModal')" class="text-xs px-3 py-2 bg-gray-200 rounded">Cancel</button>
+        <button onclick="confirmOrderPlacement()" class="text-xs px-4 py-2 bg-green-600 text-white font-bold rounded">Confirm Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Policy Modal -->
+  <div id="policyModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl p-5 w-full max-w-xs space-y-3 shadow-2xl max-h-[80vh] overflow-y-auto text-xs text-gray-700">
+      <h3 id="policyTitle" class="font-bold text-sm border-b pb-2 text-gray-800">Policy</h3>
+      <p id="policyBody" class="leading-relaxed"></p>
+      <div class="text-right pt-2"><button onclick="closeModal('policyModal')" class="bg-blue-600 text-white px-3 py-1.5 rounded font-bold">Close</button></div>
+    </div>
+  </div>
+
+  <!-- JavaScript App Logic -->
+  <script>
+    // Firebase Config Initialization
+    const firebaseConfig = {
+      databaseURL: "https://cartflash-default-rtdb.firebaseio.com/"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const auth = firebase.auth();
+
+    // App State Variables
+    let currentUser = null;
+    let userProfile = {};
+    let cart = [];
+    let appliedDiscount = 0;
+    let productsData = {};
+
+    // Tab Switcher
+    function switchTab(tab) {
+      ['Home', 'Cart', 'Account'].forEach(t => {
+        document.getElementById('view' + t).classList.add('hidden');
+        document.getElementById('nav' + t).classList.remove('text-blue-600', 'font-bold');
+      });
+      document.getElementById('view' + tab).classList.remove('hidden');
+      document.getElementById('nav' + tab).classList.add('text-blue-600', 'font-bold');
+    }
+
+    // Modal Helpers
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    // Google Login & Anti-Spam Ban Verification
+    function handleGoogleLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider).then(res => {
+        const user = res.user;
+        const sanitizedEmail = user.email.replace(/\./g, '_');
+
+        // Check Ban Status
+        db.ref('users/' + sanitizedEmail).once('value').then(snap => {
+          const val = snap.val() || {};
+          if (val.isBanned) {
+            alert("Your account has been suspended due to spam activities. Remaining wallet funds will be refunded.");
+            auth.signOut();
+            return;
+          }
+
+          currentUser = user;
+          userProfile = val;
+          userProfile.email = user.email;
+          userProfile.name = user.displayName;
+
+          // Update UI
+          document.getElementById('loginBtnHeader').outerHTML = `<img src="${user.photoURL}" class="w-7 h-7 rounded-full border">`;
+          document.getElementById('accName').innerText = user.displayName;
+          document.getElementById('accEmail').innerText = user.email;
+
+          if (val.phone && val.address) {
+            document.getElementById('addressDisplay').innerText = `${val.address}, ${val.pincode} (Phone: ${val.phone})`;
+          }
+
+          loadUserOrders(sanitizedEmail);
+        });
+      }).catch(err => alert("Login Failed: " + err.message));
+    }
+
+    // Save Phone & Address Details
+    function saveAddressDetails() {
+      if (!currentUser) return alert("Please Login with Google first!");
+      const phone = document.getElementById('inputPhone').value.trim();
+      const address = document.getElementById('inputAddress').value.trim();
+      const pincode = document.getElementById('inputPincode').value.trim();
+
+      if (phone.length < 10 || !address || !pincode) return alert("Please fill complete details correctly!");
+
+      const sanitizedEmail = currentUser.email.replace(/\./g, '_');
+      const payload = { ...userProfile, phone, address, pincode, email: currentUser.email, name: currentUser.displayName };
+
+      db.ref('users/' + sanitizedEmail).update(payload).then(() => {
+        userProfile = payload;
+        document.getElementById('addressDisplay').innerText = `${address}, ${pincode} (Phone: ${phone})`;
+        closeModal('addressModal');
+        alert("Shipping Details Saved!");
+      });
+    }
+
+    function openAddressModal() {
+      if (!currentUser) return alert("Please Login with Google first!");
+      openModal('addressModal');
+    }
+
+    // Fetch Products from Firebase
+    db.ref('products').on('value', snap => {
+      const grid = document.getElementById('productsGrid');
+      grid.innerHTML = '';
+      productsData = snap.val() || {};
+
+      if (!Object.keys(productsData).length) {
+        grid.innerHTML = '<p class="text-xs text-gray-500 col-span-2 text-center py-4">No products available.</p>';
+        return;
+      }
+
+      Object.keys(productsData).forEach(key => {
+        const p = productsData[key];
+        const isOut = p.isOutOfStock;
+        grid.innerHTML += `
+          <div class="bg-white border rounded-lg p-2 flex flex-col justify-between shadow-sm relative">
+            ${isOut ? '<span class="absolute top-1 left-1 bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded z-10">Stock Out</span>' : ''}
+            <img src="${p.image || 'https://via.placeholder.com/150'}" class="w-full h-24 object-cover rounded ${isOut ? 'opacity-40' : ''}">
+            <div class="mt-2 space-y-1">
+              <h4 class="text-xs font-bold line-clamp-1 text-gray-800">${p.title}</h4>
+              <p class="text-xs text-blue-600 font-bold">₹${p.price} <span class="text-[10px] text-gray-400 line-through">₹${p.mrp || p.price}</span></p>
+            </div>
+            <button onclick="addToCart('${key}')" ${isOut ? 'disabled' : ''} class="mt-2 w-full text-xs font-bold py-1.5 rounded ${isOut ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'}">
+              ${isOut ? 'Out of Stock' : 'Add to Cart'}
+            </button>
+          </div>
+        `;
+      });
+    });
+
+    // Cart Logic
+    function addToCart(key) {
+      const p = productsData[key];
+      if (!p || p.isOutOfStock) return;
+      cart.push({ id: key, ...p });
+      updateCartUI();
+      alert("Item added to Cart!");
+    }
+
+    function updateCartUI() {
+      const container = document.getElementById('cartItemsContainer');
+      const badge = document.getElementById('cartBadge');
+      container.innerHTML = '';
+
+      if (cart.length > 0) {
+        badge.innerText = cart.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+        container.innerHTML = '<p class="text-xs text-gray-500 text-center py-4">Your cart is empty.</p>';
+      }
+
+      let subtotal = 0;
+      cart.forEach((item, index) => {
+        subtotal += Number(item.price);
+        container.innerHTML += `
+          <div class="flex justify-between items-center bg-gray-50 p-2 border rounded text-xs">
+            <div><p class="font-bold text-gray-800 line-clamp-1">${item.title}</p><p class="text-gray-500">₹${item.price}</p></div>
+            <button onclick="removeFromCart(${index})" class="text-red-500"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        `;
+      });
+
+      const total = Math.max(0, subtotal - appliedDiscount);
+      document.getElementById('billSubtotal').innerText = '₹' + subtotal;
+      document.getElementById('billDiscount').innerText = '-₹' + appliedDiscount;
+      document.getElementById('billTotal').innerText = '₹' + total;
+    }
+
+    function removeFromCart(index) {
+      cart.splice(index, 1);
+      updateCartUI();
+    }
+
+    // Apply Coupon Code
+    function applyCoupon() {
+      const code = document.getElementById('couponInput').value.trim().toUpperCase();
+      const msg = document.getElementById('couponMsg');
+
+      if (!code) return;
+
+      db.ref('coupons/' + code).once('value').then(snap => {
+        const val = snap.val();
+        if (val && val.active) {
+          appliedDiscount = Number(val.discount);
+          msg.innerText = `Coupon Applied! Saved ₹${appliedDiscount}`;
+          msg.className = "text-[10px] font-semibold text-green-600 block";
+          updateCartUI();
+        } else {
+          msg.innerText = "Invalid or expired coupon code!";
+          msg.className = "text-[10px] font-semibold text-red-600 block";
+        }
+      });
+    }
+
+    // Checkout Flow
+    function proceedToCheckout() {
+      if (!currentUser) return alert("Please Login with Google first!");
+      if (!userProfile.phone || !userProfile.address) {
+        alert("Please update your Shipping Address & Phone Number first!");
+        openAddressModal();
+        return;
+      }
+      if (cart.length === 0) return alert("Your cart is empty!");
+
+      const subtotal = cart.reduce((a, b) => a + Number(b.price), 0);
+      const total = Math.max(0, subtotal - appliedDiscount);
+
+      if (total === 0) { // ₹0 Auto Bypass
+        confirmOrderPlacement("FREE_COUPON", "N/A");
+      } else {
+        openModal('paymentModal');
+      }
+    }
+
+    function togglePayUI() {
+      const method = document.getElementById('payMethodSelect').value;
+      document.getElementById('upiPayBox').style.display = (method === 'UPI') ? 'block' : 'none';
+    }
+
+    function confirmOrderPlacement(forcedMethod, forcedUTR) {
+      const method = forcedMethod || document.getElementById('payMethodSelect').value;
+      const utr = forcedUTR || document.getElementById('utrInput').value.trim();
+
+      if (method === 'UPI' && !forcedUTR && utr.length < 10) {
+        return alert("Please enter valid 12-Digit UTR Number after payment!");
+      }
+
+      const subtotal = cart.reduce((a, b) => a + Number(b.price), 0);
+      const total = Math.max(0, subtotal - appliedDiscount);
+
+      const orderPayload = {
+        orderId: "CF" + Date.now().toString().slice(-6),
+        customerName: userProfile.name,
+        customerEmail: userProfile.email,
+        customerPhone: userProfile.phone,
+        shippingAddress: { addressLine: userProfile.address, pincode: userProfile.pincode },
+        items: cart,
+        totalPayable: total,
+        paymentMethod: method,
+        utrNumber: utr || "N/A",
+        status: "Placed",
+        createdAt: new Date().toISOString()
+      };
+
+      db.ref('orders').push(orderPayload).then(() => {
+        alert("Order Placed Successfully!");
+        cart = [];
+        appliedDiscount = 0;
+        updateCartUI();
+        closeModal('paymentModal');
+        switchTab('Account');
+      });
+    }
+
+    // Real-Time My Orders & Live Tracking
+    function loadUserOrders(sanitizedEmail) {
+      db.ref('orders').on('value', snap => {
+        const container = document.getElementById('myOrdersContainer');
+        container.innerHTML = '';
+        const data = snap.val();
+        if (!data) {
+        
